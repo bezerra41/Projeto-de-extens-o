@@ -1,0 +1,91 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      String   @default("ADMIN") // ADMIN, MANICURE
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Service {
+  id              String        @id @default(uuid())
+  name            String
+  category        String        // "Manicure e Pedicure", "Esmaltação em Gel", "Banho de Gel", "Alongamento Molde Russo / Molde F1", "Alongamento em Fibra de Vidro"
+  price           Float
+  durationMinutes Int           @default(90) // 45, 90, 120, etc.
+  description     String?
+  active          Boolean       @default(true)
+  order           Int           @default(0)
+  appointments    Appointment[]
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+}
+
+model Client {
+  id           String        @id @default(uuid())
+  name         String
+  phone        String        @unique // formatted E.164 or digits e.g. "5511999999999"
+  notes        String?       // "prefere formato amendoado", cutículas sensíveis, etc.
+  appointments Appointment[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+}
+
+model Appointment {
+  id                      String   @id @default(uuid())
+  clientId                String
+  client                  Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  serviceId               String
+  service                 Service  @relation(fields: [serviceId], references: [id])
+  date                    String   // "YYYY-MM-DD"
+  startTime               String   // "HH:mm" e.g. "09:30"
+  endTime                 String   // "HH:mm" e.g. "11:00"
+  status                  String   @default("CONFIRMED") // CONFIRMED, PENDING, COMPLETED, CANCELLED
+  notes                   String?
+  priceCharged            Float
+  source                  String   @default("WHATSAPP") // WHATSAPP, MANUAL
+  reminderSent            Boolean  @default(false)
+  maintenanceReminderSent Boolean  @default(false)
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+}
+
+model ScheduleBlock {
+  id          String   @id @default(uuid())
+  date        String?  // "YYYY-MM-DD" for single day or null if recurring
+  startTime   String   // "HH:mm" e.g. "12:00"
+  endTime     String   // "HH:mm" e.g. "13:00"
+  reason      String   @default("Almoço / Intervalo")
+  isRecurring Boolean  @default(false)
+  dayOfWeek   Int?     // 0 = Sunday, 1 = Monday, ..., 6 = Saturday
+  createdAt   DateTime @default(now())
+}
+
+model Setting {
+  key         String   @id
+  value       String   // text or JSON string
+  description String?
+  updatedAt   DateTime @updatedAt
+}
+
+model ConversationState {
+  phone             String    @id
+  step              String    @default("IDLE")
+  selectedCategory  String?
+  selectedServiceId String?
+  selectedDate      String?
+  selectedTime      String?
+  dataJson          String?   // JSON object for transient menu states
+  lastInteraction   DateTime  @default(now())
+  pausedUntil       DateTime? // If set, bot ignores user messages until this timestamp
+}
